@@ -1,4 +1,4 @@
-print("[MiniStudio] v7 build 2026-11-28-a")
+print("[MiniStudio] v7 build 2026-12-07-a")
 --[[
 	Player Utility Panel (LocalScript)
 	Letak: StarterPlayer > StarterPlayerScripts
@@ -1978,6 +1978,23 @@ local function createMiniStudio()
 						return res
 					end
 					lastErr = "run gagal: " .. tostring(res)
+				end
+			end
+		end
+		-- Cadangan terakhir: salinan USSI yang pernah tersimpan di workspace executor.
+		if type(readfile) == "function" then
+			for _, path in ipairs({ "ussi_cache/saveinstance.luau", "saveinstance_source_cache.luau" }) do
+				local okR, cached = pcall(readfile, path)
+				if okR and type(cached) == "string" and #cached > 10000 then
+					local fn = loadstring(cached, "saveinstance")
+					if fn then
+						local okRun, res = pcall(fn)
+						if okRun and type(res) == "function" then
+							ussiFn = res
+							return res
+						end
+						lastErr = lastErr .. " | cache run gagal: " .. tostring(res)
+					end
 				end
 			end
 		end
