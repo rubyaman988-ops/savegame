@@ -1,4 +1,4 @@
-print("[MiniStudio] v7 build 2026-12-07-b")
+print("[MiniStudio] v7 build 2026-12-07-c")
 --[[
 	Player Utility Panel (LocalScript)
 	Letak: StarterPlayer > StarterPlayerScripts
@@ -2023,6 +2023,7 @@ local function createMiniStudio()
 	end
 
 	local USSI_URLS = {
+		"https://raw.githubusercontent.com/rubyaman988-ops/savegame/main/ussi.luau", -- salinan sendiri (sumber asli sering 404)
 		"https://codeberg.org/phoriah/UniversalSynSaveInstance/raw/branch/main/saveinstance.luau",
 		"https://raw.githubusercontent.com/rbxlx/SynSaveInstance/main/saveinstance.luau", -- loader kecil, ada cache sendiri
 		"https://raw.githubusercontent.com/luau/UniversalSynSaveInstance/main/saveinstance.luau",
@@ -2034,22 +2035,22 @@ local function createMiniStudio()
 		if type(loadstring) ~= "function" or type(game.HttpGet) ~= "function" then
 			return nil, "loadstring/HttpGet tidak tersedia"
 		end
-		local lastErr = "tidak ada URL USSI"
+		local lastErr = ""
 		for _, url in ipairs(USSI_URLS) do
 			local okGet, src = pcall(function() return game:HttpGet(url, true) end)
 			if not okGet or type(src) ~= "string" or #src < 300 or string.find(string.sub(src, 1, 20), "404", 1, true) then
-				lastErr = "download gagal: " .. url .. " -> " .. tostring(okGet and src and string.sub(src, 1, 40) or src)
+				lastErr = lastErr .. " | dl " .. string.match(url, "//([^/]+)") .. ": " .. tostring(okGet and src and string.sub(src, 1, 30) or src)
 			else
 				local fn, compileErr = loadstring(src, "saveinstance")
 				if not fn then
-					lastErr = "compile gagal: " .. tostring(compileErr)
+					lastErr = lastErr .. " | compile: " .. tostring(compileErr)
 				else
 					local okRun, res = pcall(fn)
 					if okRun and type(res) == "function" then
 						ussiFn = res
 						return res
 					end
-					lastErr = "run gagal: " .. tostring(res)
+					lastErr = lastErr .. " | run: " .. tostring(res)
 				end
 			end
 		end
