@@ -1,4 +1,4 @@
-print("[MiniStudio] v7 build 2026-12-07-a")
+print("[MiniStudio] v7 build 2026-12-07-b")
 --[[
 	Player Utility Panel (LocalScript)
 	Letak: StarterPlayer > StarterPlayerScripts
@@ -1830,7 +1830,7 @@ local function createMiniStudio()
 	})
 	corner(clearExportButton, 6)
 	local exportList = new("ScrollingFrame", {
-		Position = UDim2.fromOffset(6, 42), Size = UDim2.new(1, -12, 1, -140),
+		Position = UDim2.fromOffset(6, 42), Size = UDim2.new(1, -12, 1, -252),
 		BackgroundColor3 = C.Dark, BorderSizePixel = 0, CanvasSize = UDim2.new(),
 		ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = saveInstanceWindow.body,
 	})
@@ -1869,6 +1869,78 @@ local function createMiniStudio()
 		Font = FB, TextSize = 11, TextColor3 = C.OnPrimary, Parent = saveInstanceWindow.body,
 	})
 	corner(fullSaveButton, 6)
+
+	-- Pilihan service untuk Full Save (hasil .rbxl hanya berisi service yang dicentang)
+	local serviceDefs = {
+		{ "Workspace", "Workspace (WS)" }, { "ReplicatedStorage", "ReplicatedStorage (RS)" },
+		{ "ReplicatedFirst", "ReplicatedFirst (RF)" }, { "MaterialService", "MaterialService (MS)" },
+		{ "StarterPlayer", "StarterPlayer (SPS)" }, { "StarterGui", "StarterGui" },
+		{ "StarterPack", "StarterPack" }, { "Lighting", "Lighting" },
+		{ "SoundService", "SoundService" }, { "Teams", "Teams" },
+		{ "TextChatService", "TextChatService" }, { "Chat", "Chat" },
+	}
+	local serviceOn = {}
+	for _, def in ipairs(serviceDefs) do serviceOn[def[1]] = true end
+	local servicePanel = new("Frame", {
+		Position = UDim2.new(0, 6, 1, -204), Size = UDim2.new(1, -12, 0, 104),
+		BackgroundColor3 = C.Dark, BorderSizePixel = 0, Parent = saveInstanceWindow.body,
+	})
+	corner(servicePanel, 6)
+	text(servicePanel, "Full Save: pilih service", {
+		Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -110, 0, 18), TextSize = 11,
+	})
+	local serviceGrid = new("ScrollingFrame", {
+		Position = UDim2.fromOffset(4, 22), Size = UDim2.new(1, -8, 1, -26),
+		BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4,
+		ScrollingDirection = Enum.ScrollingDirection.Y, Parent = servicePanel,
+	})
+	new("UIGridLayout", {
+		CellSize = UDim2.new(0.5, -3, 0, 22), CellPadding = UDim2.fromOffset(4, 3),
+		SortOrder = Enum.SortOrder.LayoutOrder, Parent = serviceGrid,
+	})
+	local serviceChips = {}
+	local function refreshServiceChips()
+		for _, def in ipairs(serviceDefs) do
+			local chip = serviceChips[def[1]]
+			local on = serviceOn[def[1]]
+			chip.Text = (on and "[x] " or "[ ] ") .. def[2]
+			chip.BackgroundColor3 = on and C.Accent or C.Hover
+			chip.TextColor3 = on and C.OnPrimary or C.Text
+		end
+	end
+	for order, def in ipairs(serviceDefs) do
+		local chip = new("TextButton", {
+			LayoutOrder = order, BorderSizePixel = 0, Font = FB, TextSize = 10,
+			TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+			AutoButtonColor = true, Text = "", Parent = serviceGrid,
+		})
+		corner(chip, 5)
+		new("UIPadding", { PaddingLeft = UDim.new(0, 6), Parent = chip })
+		chip.Activated:Connect(function()
+			serviceOn[def[1]] = not serviceOn[def[1]]
+			refreshServiceChips()
+		end)
+		serviceChips[def[1]] = chip
+	end
+	local function miniButton(label, xOffset, onClick)
+		local b = new("TextButton", {
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, xOffset, 0, 3), Size = UDim2.fromOffset(46, 17),
+			BackgroundColor3 = C.CloseHover, BorderSizePixel = 0, Text = label, Font = FB, TextSize = 10,
+			TextColor3 = C.Text, Parent = servicePanel,
+		})
+		corner(b, 5)
+		b.Activated:Connect(onClick)
+	end
+	miniButton("All", -54, function()
+		for _, def in ipairs(serviceDefs) do serviceOn[def[1]] = true end
+		refreshServiceChips()
+	end)
+	miniButton("None", -6, function()
+		for _, def in ipairs(serviceDefs) do serviceOn[def[1]] = false end
+		refreshServiceChips()
+	end)
+	refreshServiceChips()
 
 	local function getExportRoots()
 		local selected = {}
@@ -2094,6 +2166,12 @@ local function createMiniStudio()
 			exportStatusLabel.Text = "saveinstance tidak tersedia dan USSI gagal dimuat (cek HttpGet)."
 			return
 		end
+		local anyService = false
+		for _, def in ipairs(serviceDefs) do if serviceOn[def[1]] then anyService = true end end
+		if not anyService then
+			exportStatusLabel.Text = "Pilih minimal satu service untuk Full Save."
+			return
+		end
 		fullSaveButton.Active = false
 		fullSaveButton.AutoButtonColor = false
 		exportStatusLabel.Text = "Full Save berjalan; progres mengikuti status writer USSI."
@@ -2116,12 +2194,35 @@ local function createMiniStudio()
 		end)
 		local basePath = mapFileName("")
 		task.spawn(function()
-			local ok, err = pcall(saveinstance, {
+			local saveOptions = {
 				IsModel = false,
 				ShowStatus = true,
 				ReadMe = false,
 				FilePath = basePath,
-			})
+			}
+			local ignore, keepCount, dropCount = {}, 0, 0
+			for _, svc in ipairs(game:GetChildren()) do
+				if serviceOn[svc.ClassName] then
+					keepCount += 1
+				elseif serviceChips[svc.ClassName] then
+					dropCount += 1
+					ignore[#ignore + 1] = svc
+				end
+			end
+			if dropCount > 0 then
+				-- whitelist: service lain yang tidak dicentang (termasuk Players dll) tidak ikut disimpan
+				for _, svc in ipairs(game:GetChildren()) do
+					if not serviceChips[svc.ClassName] and svc.ClassName ~= "CoreGui" then
+						ignore[#ignore + 1] = svc
+					end
+				end
+				for _, name in ipairs({ "CoreGui", "CorePackages" }) do
+					local okS, svc = pcall(game.GetService, game, name)
+					if okS and svc then ignore[#ignore + 1] = svc end
+				end
+				saveOptions.IgnoreList = ignore
+			end
+			local ok, err = pcall(saveinstance, saveOptions)
 			monitorProgress = false
 			fullSaveButton.Active = true
 			fullSaveButton.AutoButtonColor = true
@@ -2131,7 +2232,7 @@ local function createMiniStudio()
 				else
 					fullSaveProgressLabel.Text = "USSI kembali; writer tidak memberi persen. Verifikasi file di Studio."
 				end
-				exportStatusLabel.Text = "Periksa README USSI untuk format/fallback dan buka hasilnya di Studio."
+				exportStatusLabel.Text = "Selesai. File .rbxl ada di workspace executor; buka di Studio."
 			else
 				fullSaveProgressLabel.Text = "Full Save gagal; progres tidak lengkap."
 				exportStatusLabel.Text = "Error: " .. string.sub(tostring(err), 1, 160)
@@ -3377,7 +3478,7 @@ local function createMiniStudio()
 		explorer.frame.Position = UDim2.fromOffset(screen.X - width - 12, top)
 		properties.frame.Size = UDim2.fromOffset(width, propertiesHeight)
 		properties.frame.Position = UDim2.fromOffset(screen.X - width - 12, top + explorerHeight + 8)
-		saveInstanceWindow.frame.Size = UDim2.fromOffset(width, math.max(220, math.floor(available * 0.55)))
+		saveInstanceWindow.frame.Size = UDim2.fromOffset(width, math.max(380, math.floor(available * 0.7)))
 		saveInstanceWindow.frame.Position = UDim2.fromOffset(12, top + math.floor(available * 0.2))
 	end
 
